@@ -1,11 +1,45 @@
 import base64
+import contextlib
 import json
 import os
 import subprocess
+import sys
 import time
 
 import requests
 import speech_recognition as sr
+
+# Ensure venv bin directory (which contains the ffmpeg-based 'flac' shim) is on PATH
+_venv_bin = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".venv", "bin")
+if os.path.isdir(_venv_bin) and _venv_bin not in os.environ.get("PATH", ""):
+    os.environ["PATH"] = _venv_bin + os.pathsep + os.environ.get("PATH", "")
+
+
+@contextlib.contextmanager
+def _suppress_alsa_jack_stderr():
+    """Silence C-level ALSA/JACK device-probe spam when PortAudio opens/closes a Microphone."""
+    devnull_fd = os.open(os.devnull, os.O_WRONLY)
+    saved_stderr_fd = os.dup(2)
+    try:
+        os.dup2(devnull_fd, 2)
+        yield
+    finally:
+        os.dup2(saved_stderr_fd, 2)
+        os.close(saved_stderr_fd)
+        os.close(devnull_fd)
+
+
+@contextlib.contextmanager
+def _quiet_microphone():
+    with _suppress_alsa_jack_stderr():
+        mic = sr.Microphone()
+        source = mic.__enter__()
+    try:
+        yield source
+    finally:
+        with _suppress_alsa_jack_stderr():
+            mic.__exit__(None, None, None)
+
 
 # Initialize recognizer
 recognizer = sr.Recognizer()
@@ -158,7 +192,7 @@ def ask_local(user_query):
     return output_text
 
 def listen_for_wake_word_and_query():
-    with sr.Microphone() as source:
+    with _quiet_microphone() as source:
         print("\n🎧 Adjusting for ambient noise...")
         recognizer.adjust_for_ambient_noise(source, duration=1)
         

@@ -6,9 +6,19 @@ import requests
 from pathlib import Path
 
 OLLAMA_API_URL = "http://localhost:11434/api/generate"
-DEFAULT_MODEL = "isight-fast"
+DEFAULT_MODEL = "moondream:latest"
 DEFAULT_IMAGE = "/home/pi/live_snap.jpg"
+SYSTEM_PROMPT = (
+    "You are an assistant for a visually impaired user. "
+    "Describe what is directly ahead in one concise sentence (under 20 words). "
+    "Prioritize obstacles, people, and primary objects."
+)
 PROMPT = "Describe what is directly in front of me concisely."
+MODEL_OPTIONS = {
+    "num_predict": 35,
+    "temperature": 0.2,
+    "num_ctx": 2048,
+}
 
 def encode_image(image_path: str) -> str:
     path = Path(image_path)
@@ -30,14 +40,18 @@ def run_benchmark(image_path: str, model_name: str = DEFAULT_MODEL):
 
     payload = {
         "model": model_name,
+        "system": SYSTEM_PROMPT,
         "prompt": PROMPT,
         "images": [b64_image],
         "stream": True,
+        "options": MODEL_OPTIONS,
     }
 
     try:
         response = requests.post(OLLAMA_API_URL, json=payload, stream=True)
-        response.raise_for_status()
+        if not response.ok:
+            print(f"❌ Ollama HTTP {response.status_code}: {response.text.strip()}")
+            response.raise_for_status()
     except requests.exceptions.ConnectionError:
         print("❌ Error: Could not connect to Ollama. Ensure Ollama is running (`systemctl status ollama`).")
         sys.exit(1)
