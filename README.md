@@ -116,15 +116,46 @@ python3 ./wearable_loop.py
 Root capture helper used by `wearable_loop.py` and `chatbot_hybrid.py`.
 
 Key behavior:
-- Captures with `rpicam-still`
-- Overwrites `/home/pi/live_snap.jpg` each run
-- Returns JSON including `image_path`
+- Captures with `rpicam-still` (falls back to `raspi-still` if needed)
+- Overwrites `/home/pi/live_snap.jpg` each run (configurable via `CAPTURE_IMAGE_PATH`)
+- Returns JSON including `status`, `image_path`, `profile`, `width`, and `height`
 
-Run manually:
+#### Capture Profiles (`PI4_CAPTURE_PROFILE`)
+
+`capture.sh` supports four built-in profiles tailored for Raspberry Pi 4 latency vs. image detail:
+
+| Profile | Resolution (`width` × `height`) | Timeout (`timeout_ms`) | Typical Use Case |
+| :--- | :--- | :--- | :--- |
+| `ultra_latency` | `160x120` | `140` ms | Fastest local VLM prefill & lowest memory overhead |
+| `low_latency` | `320x240` | `180` ms | Quick scene descriptions with moderate detail |
+| `balanced` *(default)* | `416x320` | `250` ms | Default balance of speed and clarity |
+| `quality` | `640x480` | `320` ms | Cloud vision or OCR / reading signs |
+
+Run manually with the default profile (`balanced`):
 
 ```bash
 bash ./capture.sh
+# Output: {"status": "success", "image_path": "/home/pi/live_snap.jpg", "profile": "balanced", "width": 416, "height": 320}
 ```
+
+Run with a specific profile (using `PI4_CAPTURE_PROFILE` or `PROFILE`):
+
+```bash
+PI4_CAPTURE_PROFILE=ultra_latency bash ./capture.sh
+# Output: {"status": "success", "image_path": "/home/pi/live_snap.jpg", "profile": "ultra_latency", "width": 160, "height": 120}
+
+PI4_CAPTURE_PROFILE=low_latency bash ./capture.sh
+PI4_CAPTURE_PROFILE=quality bash ./capture.sh
+```
+
+Override individual capture settings (`CAPTURE_WIDTH`, `CAPTURE_HEIGHT`, `CAPTURE_ROTATION`, `CAPTURE_TIMEOUT_MS`, `CAPTURE_IMAGE_PATH`, `CAPTURE_EXTENDED_JSON`):
+
+```bash
+# Default CAPTURE_ROTATION is 180 (for inverted camera mount); set CAPTURE_ROTATION=0 if upright
+CAPTURE_ROTATION=0 bash ./capture.sh
+CAPTURE_WIDTH=224 CAPTURE_HEIGHT=224 CAPTURE_TIMEOUT_MS=200 CAPTURE_EXTENDED_JSON=1 bash ./capture.sh
+```
+
 
 ### `setup_local_llm.py`
 
@@ -201,9 +232,9 @@ python3 ./florence_test.py
 
 ## Camera Capture Notes
 
-- Capture output path: `/home/pi/live_snap.jpg`
+- Capture output path: `/home/pi/live_snap.jpg` (override with `CAPTURE_IMAGE_PATH`)
 - Capture command: `rpicam-still`
-- Capture resolution is configured in `capture.sh` (currently `160x120`)
+- Default capture profile in `capture.sh`: `balanced` (`416x320`); set `PI4_CAPTURE_PROFILE=ultra_latency` for `160x120`
 
 ## Typical Workflows
 

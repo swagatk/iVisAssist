@@ -10,7 +10,7 @@ DEFAULT_MODEL = "moondream:latest"
 DEFAULT_IMAGE = "/home/pi/live_snap.jpg"
 SYSTEM_PROMPT = (
     "You are an assistant for a visually impaired user. "
-    "Describe what is directly ahead in one concise sentence (under 20 words). "
+    "Describe the image in one concise sentence (under 50 words). "
     "Prioritize obstacles, people, and primary objects."
 )
 PROMPT = "Describe what is directly in front of me concisely."
@@ -40,12 +40,15 @@ def run_benchmark(image_path: str, model_name: str = DEFAULT_MODEL):
 
     payload = {
         "model": model_name,
-        "system": SYSTEM_PROMPT,
         "prompt": PROMPT,
         "images": [b64_image],
         "stream": True,
         "options": MODEL_OPTIONS,
     }
+    # Moondream's prompt template is not trained for a separate SYSTEM block;
+    # only attach SYSTEM_PROMPT for models that support system instructions.
+    if "moondream" not in model_name.lower():
+        payload["system"] = SYSTEM_PROMPT
 
     try:
         response = requests.post(OLLAMA_API_URL, json=payload, stream=True)
